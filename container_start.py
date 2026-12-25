@@ -6,7 +6,7 @@ from pathlib import Path
 if os.geteuid() == 0:
     account = pwd.getpwnam("nobody")
     state = Path("/store/state")
-    state.mkdir(mode=0o700, exist_ok=True)
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
     if state.is_symlink():
         raise RuntimeError("Refusing symlinked state directory")
     os.chown(state, account.pw_uid, account.pw_gid)
