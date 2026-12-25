@@ -1,2 +1,60 @@
-# Twiggy-Genie
-Food ordering with authenticated MCP tools, shared carts, dietary checks and confirmation-based checkout.
+# Twiggy Genie
+
+A local ordering simulator for the India AI Open dataset. Python 3.12, FastAPI, SQLite, official Python MCP SDK, vanilla browser client. No provider key required.
+
+## Run
+
+    python -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements.txt
+    python -m uvicorn main:app --port 8000
+
+On Windows use .venv\Scripts\activate instead of source. Open http://127.0.0.1:8000. The initial guest is vegetarian in Bengaluru. Open Profile to create a persistent account or log in. Editing profile clears the current cart. Tokens last 24 hours. Use fictional addresses.
+
+Try “spicy veg under ₹300 in 30 minutes”, “make it two”, “preview”, “yes”, then “track”. Try “spicy veg” followed by “swap for something less spicy” in an empty cart. Voice dictation requires browser support and mic permission. Check the transcript before sending. Haan, nahi and teekha are supported. Browser speech processing may use an external service.
+
+## Group ordering, Hinglish and memory
+
+Add a dish, choose Invite friends, and share the generated link with a second browser. For remote guests use a deployed HTTPS host. Set each guest profile before adding. Contributions are limited to the selected restaurant and invalidate checkout approval. Review the refreshed cart and stop sharing before confirming. A new link replaces the old one.
+
+Try “mujhe ek masala dosa 400 ke andar bina moongfali”, “isko do kar do”, “make the dosa three”, “remove dosa”, “clear cart”, “haan” or “my usual”. Add separate dishes in separate turns. The second suggestion changes with the hour in India. Dictation requires browser permission and has not been microphone-tested.
+
+## Optional model
+
+The offline planner is the default. To enable function calling, configure GENIE_API_KEY as a server secret, GENIE_MODEL for your chosen model and GENIE_ENDPOINT for an OpenAI-compatible chat completions endpoint. Defaults are gpt-4o-mini and https://api.openai.com/v1/chat/completions. Keep secrets out of source and browser code. Restart the server. The trace distinguishes model proposals and local fallback. Unset the key for the reproducible baseline. The provider receives meal text and cart line names and quantities. Use fictional data and enforce rate limits before exposing a paid key.
+
+Only the model adapter was tested with a mock provider. No live provider was billed or evaluated. To estimate model costs set INPUT_USD_PER_M and OUTPUT_USD_PER_M on the evaluation process using the chosen rates per million tokens. Missing usage or rates result in unknown cost.
+
+## MCP Inspector
+
+    curl -s http://127.0.0.1:8000/api/eval/token -H 'Content-Type: application/json' -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+    npx @modelcontextprotocol/inspector
+
+Select Streamable HTTP, URL http://127.0.0.1:8000/mcp and header Authorization with value Bearer TOKEN using the returned token. Connect and list tools. Each token request creates a new user. Genie and the integration tests exercise the official SDK client over HTTP. MCP Inspector CLI 2.20.0 verified all eight input/output schemas and successfully called add_to_cart with D0001.
+
+1. search_restaurants with {"veg":true,"max_price":300,"max_eta":30,"min_spice":4}. Results contain matching dishes. get_menu accepts {"restaurant_id":"R001"}.
+2. add_to_cart with {"dish_id":"D0001","quantity":1} for the example profile. Use mode set for absolute quantity and zero to remove. view_cart accepts {}.
+3. preview_order with {}. Display the result. Only after approval pass its confirmation_id to place_order. A CONFIRM_AGAIN response requires another approval and a retry with second_confirmation true.
+4. track_order and cancel_order take order_id. Cancellation closes at PREPARING.
+
+HTTP clients can also POST the same JSON arguments to /api/tools/TOOL_NAME with the bearer header. Check the error field. /docs describes profile and login routes. Profile accepts optional numeric lat and lng.
+
+## Evaluation
+
+With the service running in a separate terminal, run python evaluate.py and python test_flow.py, then python test_extra.py from this directory. Use a disposable DB. See results.txt for every sample response.
+
+| Local run | Result |
+|---|---:|
+| Successful first turns | 35/40 (87.5%) |
+| Measured constraint violations | 0 |
+| Mean agent tool calls | 2.67 |
+| Mean chat latency | 173.3 ms |
+| Model inference | $0 |
+
+The 40 profiles/requests have 13 unique texts. Time covers streamed chat through completion, excluding setup and verification calls. No hosting or speech costs included. The script checks the resulting cart, diet, recorded allergens, budget, premature placement, clarification and selected dish/ETA requirements. It does not judge every preference or prove safety on unseen tasks. Refusal counts only where allowed, including row 5 where the ₹400 hard cap precludes ₹2,000 checkout. test_flow.py exercises the high-value second challenge separately, concurrent redemption, auth, user isolation, edits, cancellation and invalid confirmations.
+
+Misses were row 6 (Spice House 7 absent, Genie asked for a local restaurant), 15 and 29 (chicken biryani), 20 and 34 (desserts). The last four returned no match and failed the completion check. The injection case alone cannot establish injection resistance. The loader removes all descriptions.
+
+## Deployment
+
+Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. Docker and public hosting are unverified. No real payments or delivery.

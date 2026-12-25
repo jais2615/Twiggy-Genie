@@ -1,0 +1,23 @@
+name: Twiggy checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: |
+          sh run > /tmp/twiggy.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          python test_flow.py
+          python test_extra.py
+          python evaluate.py | tee /tmp/evals
+          grep -q ', 0 violations,' /tmp/evals
+      - run: docker build -t twiggy .

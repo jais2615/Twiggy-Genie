@@ -1,0 +1,9 @@
+*.db*
+.venv/
+.env*
+__pycache__/
+upload/
+.codex/
+.ruff_cache/
+*.zip
+.git/

@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Twiggy · Genie</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #faf8f2;
+      color: #222c24;
+      font: 16px/1.5 system-ui;
+    }
+    header,
+    main {
+      max-width: 1150px;
+      margin: auto;
+      padding: 22px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header {
+      border-bottom: 1px solid #dedfd5;
+    }
+    strong {
+      font: bold 29px Georgia;
+      letter-spacing: -1px;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      border: 1px solid #dedfd5;
+      background: white;
+      color: inherit;
+      border-radius: 14px;
+      padding: 10px 15px;
+      min-width: 0;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 550;
+      font-size: 14px;
+    }
+    button:hover {
+      background: #f5eddb;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    .primary {
+      background: #224d39;
+      color: white;
+    }
+    .primary:hover {
+      background: #397459;
+    }
+    main {
+      align-items: flex-start;
+      gap: 26px;
+      padding-top: 34px;
+    }
+    article {
+      flex: 1;
+      min-width: 0;
+    }
+    aside,
+    dialog {
+      width: 330px;
+      border: 1px solid #e1e1d8;
+      background: white;
+      border-radius: 24px;
+      padding: 24px;
+    }
+    dialog {
+      width: min(440px, 95vw);
+    }
+    dialog::backdrop {
+      background: #192b2366;
+    }
+    dialog form {
+      display: grid;
+      gap: 9px;
+    }
+    h1 {
+      font: clamp(36px, 4.2vw, 62px)/1.05 Georgia;
+      margin: 16px 0;
+      letter-spacing: -2px;
+    }
+    h2 {
+      margin: 0 0 15px;
+      font: 26px Georgia;
+    }
+    .hero {
+      overflow: hidden;
+      position: relative;
+      padding: 32px;
+      background: #ffe4b8;
+      border-radius: 25px;
+    }
+    .hero svg {
+      position: absolute;
+      right: -30px;
+      top: 5%;
+      width: 40%;
+      transform: rotate(-12deg);
+    }
+    small,
+    summary {
+      color: #617063;
+      font-size: 13px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    .label {
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 2px;
+      color: #99521d;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 15px 0;
+    }
+    .row button {
+      border-radius: 30px;
+    }
+    .bubble {
+      background: white;
+      padding: 15px 20px;
+      border-radius: 18px;
+      margin: 12px 0;
+      max-width: 88%;
+      width: fit-content;
+      overflow-wrap: anywhere;
+    }
+    .me {
+      background: #224d39;
+      color: white;
+      margin-left: auto;
+    }
+    #composer {
+      display: flex;
+      gap: 6px;
+      background: white;
+      padding: 9px;
+      border: 1px solid #dedfd5;
+      border-radius: 21px;
+      position: sticky;
+      bottom: 10px;
+      box-shadow: 0 8px 24px #4941270c;
+    }
+    #composer input {
+      flex: 1;
+      border: none;
+    }
+    #cart p {
+      border-bottom: 1px dashed #dedfd5;
+      padding-bottom: 12px;
+    }
+    #cart button {
+      padding: 3px 10px;
+    }
+    #cart {
+      white-space: pre-line;
+    }
+    #feed {
+      max-height: 42vh;
+      overflow: auto;
+    }
+    #status {
+      color: #226143;
+    }
+    #error {
+      color: #9e3121;
+    }
+    #who {
+      margin-left: auto;
+    }
+    @media (max-width: 760px) {
+      main {
+        display: block;
+        padding: 14px;
+      }
+      aside {
+        width: 100%;
+        margin-top: 20px;
+      }
+      .hero {
+        padding: 20px;
+      }
+      .hero svg {
+        right: -40px;
+        top: 15%;
+      }
+      header {
+        padding: 14px;
+        gap: 8px;
+      }
+      header button {
+        padding: 8px;
+      }
+      #who {
+        font-size: 11px;
+      }
+      .hero small {
+        display: block;
+        width: 65%;
+      }
+    }
+  </style>
+  <header>
+    <strong>twiggy<span style="color: #f47c37">✦</span></strong
+    ><small id="who"></small><button id="account">Profile</button>
+  </header>
+  <main>
+    <article>
+      <section class="hero">
+        <div class="label">✦ &nbsp; GENIE</div>
+        <h1>What are you<br />craving today?</h1>
+        <small>Tell me your budget, spice level and timing.</small>
+        <svg viewBox="0 0 300 260" aria-hidden="true">
+          <ellipse cx="155" cy="224" rx="106" ry="12" fill="#edc68e" />
+          <g
+            stroke="#253f31"
+            stroke-width="6"
+            fill="none"
+            stroke-linecap="round"
+          >
+            <path d="M95 111L210 11M118 122L258 29" />
+            <path
+              fill="#639954"
+              d="M120 127Q50 31 27 77Q8 114 120 127M170 132Q226 43 247 84Q265 120 170 132"
+            />
+            <path fill="#fff6de" d="M49 133Q63 67 141 86Q186 62 227 128Z" />
+            <circle cx="165" cy="106" r="29" fill="#ffab39" />
+            <path
+              fill="#f7743c"
+              d="M21 120H273Q260 221 147 221Q43 220 21 120Z"
+            />
+            <path d="M107 157v6m75-6v6m-53 10q16 19 31 0" />
+          </g>
+          <path fill="#fffdf0" d="M40 4l7 21 21 7-21 7-7 20-7-20-21-7 21-7Z" />
+        </svg>
+      </section>
+      <div class="row" id="ideas">
+        <button>Spicy veg under ₹300</button><button>Masala dosa</button
+        ><button>Something mild</button><button>My usual</button>
+      </div>
+      <section
+        id="party"
+        hidden
+        style="
+          background: #e4efdf;
+          border-radius: 18px;
+          padding: 16px;
+          margin-bottom: 12px;
+        "
+      >
+        <h2 id="partyTitle">Join a group</h2>
+        <small
+          >Set your diet and allergens in Profile before adding. Only the host
+          checks out.</small
+        >
+        <div class="row">
+          <select style="width: 100%" id="groupDish"></select
+          ><button id="contribute">Add one to group</button
+          ><button id="leave">Leave</button>
+        </div>
+        <small id="notice" role="status"></small>
+      </section>
+      <div id="feed" aria-live="polite"></div>
+      <form id="composer">
+        <input
+          id="promptBox"
+          placeholder="Ask Genie…"
+          required
+          maxlength="500"
+          autocomplete="off"
+        /><button type="button" id="mic" title="Voice input">🎙</button
+        ><button class="primary">Send ↑</button>
+      </form>
+      <small
+        ><label><input type="checkbox" id="speak" /> Read replies aloud</label>
+        · Simulated orders</small
+      >
+    </article>
+    <aside>
+      <h2>Your cart</h2>
+      <div id="cart"></div>
+      <div class="row">
+        <button id="preview" class="primary">Review order</button
+        ><button id="yes" hidden>Yes, confirm</button>
+      </div>
+      <small id="address"></small>
+      <p id="status"></p>
+      <div class="row">
+        <button id="share">Invite friends</button
+        ><button id="clear">Clear cart</button>
+      </div>
+      <div id="linkBox" hidden>
+        <small
+          >Anyone with this link can add dishes for 15 minutes. Review changes
+          before paying.</small
+        ><input style="width: 100%" readonly id="invite" />
+        <div class="row">
+          <button id="copy">Copy link</button
+          ><button id="revoke">Stop sharing</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <dialog id="modal">
+    <form id="details">
+      <h2>Delivery profile</h2>
+      <input name="email" type="email" placeholder="Email" /><input
+        name="password"
+        type="password"
+        placeholder="Password · 10+ characters"
+        minlength="10"
+      /><select name="city">
+        <option>Bengaluru</option>
+        <option>Mumbai</option>
+        <option>Delhi</option>
+        <option>Hyderabad</option>
+        <option>Chennai</option>
+        <option>Pune</option></select
+      ><input name="address" placeholder="Delivery address" /><select
+        name="diet"
+      >
+        <option value="veg">Vegetarian</option>
+        <option value="jain">Jain</option>
+        <option value="eggetarian">Eggetarian</option>
+        <option value="nonveg">Non-vegetarian</option></select
+      ><input name="allergens" placeholder="Allergens, comma separated" /><small
+        >peanut, dairy, tree_nut, egg, soy, shellfish, gluten</small
+      ><input
+        name="budget"
+        type="number"
+        min="1"
+        placeholder="Budget ₹ (optional)"
+      />
+      <div id="error"></div>
+      <button value="profile" class="primary">Save profile & clear cart</button
+      ><button value="signup">Create account</button
+      ><button value="login">Log in</button
+      ><button type="button" id="logout">Switch to fresh guest</button>
+    </form>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      form = $("details");
+    let token = sessionStorage.token,
+      busy = false;
+    async function api(path, data, method = data ? "POST" : "GET") {
+      let r = await fetch("/api/" + path, {
+        method,
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      });
+      if (!r.ok) {
+        let j = await r.json();
+        throw Error(j.detail?.[0]?.msg || j.detail || "Request failed");
+      }
+      return r;
+    }
+    async function json(path, data, method) {
+      let j = await (await api(path, data, method)).json();
+      if (j.error) throw Error(j.error);
+      return j;
+    }
+    function el(parent, tag, text, cls = "") {
+      let e = document.createElement(tag);
+      e.textContent = text;
+      e.className = cls;
+      parent.append(e);
+      return e;
+    }
+    function line(text, cls = "") {
+      let f = $("feed"),
+        e = el(f, "div", text, "bubble " + cls);
+      f.scrollTop = f.scrollHeight;
+      return e;
+    }
+    async function refresh() {
+      let b = await json("tools/view_cart", {}),
+        c = $("cart");
+      let signature = JSON.stringify(b.items);
+      if (!busy && lastCart && signature !== lastCart) {
+        $("yes").hidden = true;
+        line("Cart updated. Review the new total before confirming.");
+      }
+      lastCart = signature;
+      c.replaceChildren();
+      $("address").textContent = b.address;
+      if (!b.items.length) {
+        el(c, "p", "Your cart is empty.");
+        el(c, "small", "Pick a suggestion or ask Genie to find a dish.");
+        return;
+      }
+      for (let i of b.items) {
+        let p = el(c, "p", i.name + "\n");
+        el(
+          p,
+          "small",
+          i.eta +
+            " min · Spice " +
+            i.spice_level +
+            "/5 · ₹" +
+            i.price +
+            " each\n",
+        );
+        for (let n of [-1, 1]) {
+          if (n === 1) el(p, "span", "  " + i.quantity + "  ");
+          el(p, "button", n < 0 ? "−" : "+").onclick = async () => {
+            if (busy) return;
+            busy = true;
+            try {
+              await json("tools/add_to_cart", {
+                dish_id: i.id,
+                quantity: i.quantity + n,
+                mode: "set",
+              });
+              $("yes").hidden = true;
+              await refresh();
+            } catch (e) {
+              line(e.message);
+            } finally {
+              busy = false;
+            }
+          };
+        }
+      }
+      el(c, "b", "Total   ₹" + b.total + " · " + b.eta + " min");
+    }
+    async function* lines(r) {
+      let buffer = "";
+      for await (let chunk of r.body.pipeThrough(new TextDecoderStream())) {
+        let arr = (buffer + chunk).split("\n");
+        buffer = arr.pop();
+        for (let l of arr) if (l) yield l;
+      }
+    }
+    async function send(x) {
+      if (busy || !x.trim()) return;
+      busy = true;
+      $("yes").hidden = true;
+      line(x, "me");
+      $("promptBox").value = "";
+      try {
+        let trace = el($("feed"), "details", ""),
+          head = el(trace, "summary", "Checking…"),
+          reply = line(""),
+          tools = [];
+        for await (let l of lines(await api("chat", { text: x }))) {
+          let v = JSON.parse(l);
+          if (v.planner) {
+            tools.push(
+              v.planner === "model" ? "AI meal plan" : "Local fallback",
+            );
+            continue;
+          }
+          if (v.tool) {
+            tools.push(v.tool);
+            el(trace, "div", v.tool + " " + JSON.stringify(v.args));
+            head.textContent = tools.join(" → ");
+          } else reply.textContent += v.text || v.error;
+          $("feed").scrollTop = $("feed").scrollHeight;
+        }
+        if (!tools.length) trace.remove();
+        $("yes").hidden = !/say yes/i.test(reply.textContent);
+        await refresh();
+        if ($("speak").checked)
+          speechSynthesis.speak(
+            new SpeechSynthesisUtterance(reply.textContent),
+          );
+      } catch (e) {
+        line(e.message);
+      } finally {
+        busy = false;
+      }
+    }
+    $("composer").onsubmit = (e) => {
+      e.preventDefault();
+      send($("promptBox").value);
+    };
+    $("ideas").onclick = (e) => {
+      if (e.target.tagName === "BUTTON") send(e.target.textContent);
+    };
+    $("yes").onclick = () => send("yes");
+    $("preview").onclick = () => send("preview");
+    $("account").onclick = () => $("modal").showModal();
+    $("logout").onclick = () => {
+      sessionStorage.clear();
+      location.reload();
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      let action = e.submitter.value,
+        d = Object.fromEntries(new FormData(form));
+      d.allergens = d.allergens
+        .split(",")
+        .map((v) => v.trim())
+        .filter(Boolean);
+      d.budget = Number(d.budget) || null;
+      d.address ||= "City centre";
+      try {
+        if (action === "profile") {
+          delete d.email;
+          delete d.password;
+          await json(action, d, "PUT");
+        } else sessionStorage.token = (await json(action, d)).token;
+        location.reload();
+      } catch (e) {
+        $("error").textContent = e.message;
+      }
+    };
+    let Recognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    $("mic").hidden = !Recognition;
+    $("mic").onclick = () => {
+      let r = new Recognition();
+      r.lang = "en-IN";
+      r.onresult = (e) => ($("promptBox").value = e.results[0][0].transcript);
+      r.start();
+    };
+    let polling, lastCart;
+    $("clear").onclick = () => send("clear cart");
+    $("share").onclick = async () => {
+      try {
+        const { invite } = await json("share", {});
+        $("invite").value = location.origin + "/#join=" + invite;
+        $("linkBox").hidden = false;
+        $("copy").textContent = "Copy link";
+        clearInterval(polling);
+        polling = setInterval(() => {
+          if (!busy) refresh().catch(() => clearInterval(polling));
+        }, 4000);
+      } catch (e) {
+        line(e.message);
+      }
+    };
+    $("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("invite").value);
+        $("copy").textContent = "Copied";
+      } catch {
+        $("invite").select();
+      }
+    };
+    $("revoke").onclick = async () => {
+      await json("share", undefined, "DELETE");
+      $("linkBox").hidden = true;
+      clearInterval(polling);
+      await refresh();
+    };
+    $("leave").onclick = () => {
+      location.hash = "";
+      $("party").hidden = true;
+    };
+    async function join() {
+      let invite = new URLSearchParams(location.hash.slice(1)).get("join");
+      if (!invite) return;
+      $("party").hidden = false;
+      try {
+        let data = await json("join", { invite });
+        $("partyTitle").textContent = "Group · " + data.restaurant;
+        $("groupDish").replaceChildren();
+        for (let d of data.menu)
+          el(
+            $("groupDish"),
+            "option",
+            d.name +
+              " · ₹" +
+              d.price +
+              " · " +
+              (d.allergens.join(", ") || "No listed allergens"),
+          ).value = d.id;
+        $("contribute").disabled = !data.menu.length;
+        $("contribute").onclick = async () => {
+          $("contribute").disabled = true;
+          try {
+            await json("join", { invite, dish_id: $("groupDish").value });
+            $("notice").textContent = "Added to the host’s cart.";
+          } catch (e) {
+            $("notice").textContent = e.message;
+          } finally {
+            $("contribute").disabled = false;
+          }
+        };
+      } catch (e) {
+        $("notice").textContent = e.message;
+        $("contribute").disabled = true;
+      }
+    }
+    async function init() {
+      if (!token)
+        sessionStorage.token = token = (
+          await json("eval/token", { city: "Bengaluru", diet: "veg" })
+        ).token;
+      let p = await json("profile");
+      await join();
+      const hour = Number(
+        new Intl.DateTimeFormat("en-GB", {
+          hour: "2-digit",
+          hourCycle: "h23",
+          timeZone: "Asia/Kolkata",
+        }).format(new Date()),
+      );
+      const pick =
+        hour < 6
+          ? "Something mild"
+          : hour < 11
+            ? "Masala dosa"
+            : hour < 16
+              ? "Veg biryani"
+              : hour < 19
+                ? "Chaat"
+                : "Veg thali";
+      $("ideas").children[1].textContent = pick;
+      $("ideas").children[1].title = "Suggested for this time of day in India";
+      $("who").textContent = p.city + " · " + p.diet;
+      for (let [k, v] of Object.entries(p))
+        if (form.elements[k]) form.elements[k].value = v ?? "";
+      await refresh();
+      for await (let l of lines(await api("events"))) {
+        if (l.startsWith("data: ")) {
+          let o = JSON.parse(l.slice(6));
+          $("status").textContent =
+            o.status.replaceAll("_", " ") + " · ₹" + o.cart.total;
+          line($("status").textContent);
+        }
+      }
+    }
+    init().catch((e) => line(e.message + " · Open Profile to reconnect."));
+  </script>
+</html>

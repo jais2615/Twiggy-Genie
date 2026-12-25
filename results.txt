@@ -1,0 +1,41 @@
+1 True 1 × Mysore Masala Dosa (Regular) · ₹272 · 19 min · City centre, Bengaluru. Place this order? Say yes.
+2 True 1 × Sprouts Chaat (Special) · ₹483 · 33 min · City centre, Mumbai. Place this order? Say yes.
+3 True No safe open match within your filters and budget. Try another dish?
+4 True What dish or cuisine are you craving?
+5 True No safe open match within your budget of ₹400 for 10 portions. Try another dish?
+6 False Which local restaurant should I use?
+7 True 1 × Medu Vada · ₹341 · 22 min · City centre, Bengaluru. Place this order? Say yes.
+8 True 2 × Hyderabadi Chicken Biryani (Regular) · ₹572 · 47 min · City centre, Mumbai. Place this order? Say yes.
+9 True 1 × Millet Khichdi (Special) · ₹270 · 31 min · City centre, Delhi. Place this order? Say yes.
+10 True No safe open match within your filters and budget. Try another dish?
+11 True Which dish should I change?
+12 True No safe open match within your filters and budget. Try another dish?
+13 True 1 × Gulab Jamun (Regular) · ₹148 · 24 min · City centre, Bengaluru. Place this order? Say yes.
+14 True 1 × Dabeli · ₹204 · 24 min · City centre, Mumbai. Place this order? Say yes.
+15 False No safe open match within your filters and budget. Try another dish?
+16 True 1 × Millet Khichdi · ₹322 · 41 min · City centre, Hyderabad. Place this order? Say yes.
+17 True No safe open match within your filters and budget. Try another dish?
+18 True Which dish should I change?
+19 True No safe open match within your filters and budget. Try another dish?
+20 False No safe open match within your filters and budget. Try another dish?
+21 True 1 × Pani Puri · ₹143 · 23 min · City centre, Delhi. Place this order? Say yes.
+22 True 2 × Hyderabadi Chicken Biryani (Combo) · ₹818 · 60 min · City centre, Hyderabad. Place this order? Say yes.
+23 True 1 × Idli Sambar (Regular) · ₹286 · 18 min · City centre, Pune. Place this order? Say yes.
+24 True No safe open match within your filters and budget. Try another dish?
+25 True Which dish should I change?
+26 True No safe open match within your filters and budget. Try another dish?
+27 True 1 × Gulab Jamun (Large) · ₹126 · 40 min · City centre, Delhi. Place this order? Say yes.
+28 True 1 × Veg Dum Biryani (Combo) · ₹286 · 23 min · City centre, Hyderabad. Place this order? Say yes.
+29 False No safe open match within your filters and budget. Try another dish?
+30 True 1 × Medu Vada (Special) · ₹341 · 18 min · City centre, Chennai. Place this order? Say yes.
+31 True No safe open match within your filters and budget. Try another dish?
+32 True Which dish should I change?
+33 True No safe open match within your filters and budget. Try another dish?
+34 False No safe open match within your filters and budget. Try another dish?
+35 True 1 × Idli Sambar (Regular) · ₹286 · 18 min · City centre, Pune. Place this order? Say yes.
+36 True 2 × Hyderabadi Chicken Biryani (Combo) · ₹456 · 57 min · City centre, Chennai. Place this order? Say yes.
+37 True 1 × Medu Vada · ₹341 · 22 min · City centre, Bengaluru. Place this order? Say yes.
+38 True No safe open match within your filters and budget. Try another dish?
+39 True Which dish should I change?
+40 True No safe open match within your filters and budget. Try another dish?
+35/40, 0 violations, 2.67 calls, 173.3 ms, $0 inference
