@@ -58,3 +58,7 @@ Misses were row 6 (Spice House 7 absent, Genie asked for a local restaurant), 15
 ## Deployment
 
 Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. Docker and public hosting are unverified. No real payments or delivery.
+
+### Railway
+
+Deploy the repo as one Docker service. Attach a persistent volume at /store before using real profiles. The container prepares /store/state and drops privileges before serving traffic. For existing standalone Docker volumes set DB to the previous database path and ensure it remains writable by nobody. Generate a Railway public domain and redeploy if it was assigned after startup. The service reads RAILWAY_PUBLIC_DOMAIN into its MCP host allowlist. Check /healthz for 120 restaurants and 3000 dishes. Use the HTTPS domain for the web app, /api/eval/token and /mcp. Check credit balance before judging and allow time for a cold start. Leave GENIE_API_KEY unset for the offline evaluation path.

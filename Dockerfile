@@ -3,9 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY data data
-COPY planner.py main.py index.html run ./
-RUN mkdir /store && chown nobody /store
-ENV DB=/store/twiggy.db
-USER nobody
+COPY container_start.py planner.py main.py index.html run ./
+ENV DB=/store/state/twiggy.db
 EXPOSE 8000
-CMD ["sh","run"]
+CMD ["python","container_start.py"]

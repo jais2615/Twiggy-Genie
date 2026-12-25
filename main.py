@@ -152,6 +152,8 @@ def account(i):
 
 
 hosts = os.getenv("HOSTS", "localhost:*,127.0.0.1:*,localhost,127.0.0.1").split(",")
+if domain := os.getenv("RAILWAY_PUBLIC_DOMAIN"):
+    hosts.append(domain)
 m = FastMCP(
     "Twiggy",
     stateless_http=True,
@@ -189,6 +191,12 @@ async def authenticate(req: Request, call_next):
                 headers={"WWW-Authenticate": "Bearer"},
             )
     return await call_next(req)
+
+
+@app.get("/healthz")
+async def health():
+    db.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+    return {"ok": True, "restaurants": len(R), "dishes": len(D)}
 
 
 @app.get("/")
