@@ -1,0 +1,11 @@
+{
+  "framework": null,
+  "buildCommand": "mkdir -p public && cp index.html public/index.html",
+  "outputDirectory": "public",
+  "functions": { "api/gateway.mjs": { "maxDuration": 300 } },
+  "rewrites": [
+    { "source": "/healthz", "destination": "/api/gateway?route=healthz" },
+    { "source": "/mcp", "destination": "/api/gateway?route=mcp" },
+    { "source": "/api/:path*", "destination": "/api/gateway?route=api/:path*" }
+  ]
+}

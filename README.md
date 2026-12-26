@@ -1,12 +1,12 @@
 # Twiggy Genie
 
-[Open the demo](https://twiggy-genie-ifrt.onrender.com/) · [Health](https://twiggy-genie-ifrt.onrender.com/healthz) · [Architecture](ARCHITECTURE.md) · [Evaluation output](results.txt)
+[Open the demo](https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy) · [Health](https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy/healthz) · [Architecture](ARCHITECTURE.md) · [Evaluation output](results.txt)
 
 Genie builds a simulated food order from a catalogue of 120 restaurants and 3,000 dishes across six Indian cities. The chat and external assistants use the same eight MCP tools. No money changes hands.
 
 ## Judge access and test logins
 
-Open the demo in a new private window. Render Free sleeps after 15 minutes of inactivity. Allow about a minute for the first request to wake it, including before automated MCP checks. A fresh vegetarian Bengaluru guest is created automatically. No shared credentials or API key are required. Choose **Profile** to set the city, diet, allergens and budget. Saving changes clears the cart. Use **Switch to fresh guest** for another isolated session.
+Open the demo in a new private window. The page opens independently of the Render backend. If the kitchen is waking up, type your request while the page retries the health check. Allow about a minute before the first order. Only health probes retry automatically during startup. A fresh vegetarian Bengaluru guest is created automatically. No shared credentials or API key are required. Choose **Profile** to set the city, diet, allergens and budget. Saving changes clears the cart. Use **Switch to fresh guest** for another isolated session.
 
 For a registered account, use **Profile → Create account** with a unique fictional email and a throwaway password of 10 or more characters. Switch to a fresh guest, then use **Profile → Log in** with the same details. For local testing, run `python demo_login.py` after starting the server. It creates an isolated account, verifies login and prints the temporary credentials in your terminal. Tokens expire after 24 hours.
 
@@ -20,10 +20,12 @@ For a registered account, use **Profile → Create account** with a unique ficti
 
 ## Remote MCP
 
-Use Streamable HTTP at `https://twiggy-genie-ifrt.onrender.com/mcp`. Create a new test user with the following request.
+Use the full base URL `https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy` including the path prefix. The hosting platform reserves its domain-root MCP path. If a client requires domain-root paths, the direct backend at `https://twiggy-genie-ifrt.onrender.com` also serves `/api/eval/token` and `/mcp` and can take a minute to wake. Both connect to the same account store.
+
+Use Streamable HTTP at `https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy/mcp`. Create a new test user with the following request.
 
 ```sh
-curl -fsS https://twiggy-genie-ifrt.onrender.com/api/eval/token \
+curl -fsS https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy/api/eval/token \
   -H 'Content-Type: application/json' \
   -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
 ```
@@ -114,6 +116,12 @@ Separate safety tests in `test_extra.py` verify that all five leave the cart emp
 
 Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. GitHub Actions builds the image. The public demo runs on Render Free with Neon Free PostgreSQL in Singapore. No real payments or delivery.
 
+### Public demo gateway
+
+The public demo is a Cloudflare Worker hosted through ChatGPT Sites. It serves the embedded HTML even if Render is asleep. Run `node edge/build.mjs > index.js` in a disposable checkout to emit the Worker module. The page probes health before starting a session. The gateway checks readiness before forwarding evaluation token and MCP requests, never replays a checkout, and forwards only selected headers to a fixed Render origin. Authentication and business logic remain in FastAPI. Client timeouts can still interrupt a cold start.
+
+An optional Vercel configuration publishes only the static page and a Node gateway for domain-root routes. Run `node --test test_gateway.mjs` to simulate a failed health check and a lost checkout response. This configuration is not the current live host.
+
 ### Railway
 
 Deploy the repo as one Docker service. Attach a persistent volume at /store before using real profiles. The container prepares /store/state and drops privileges before serving traffic. For existing standalone Docker volumes set DB to the previous database path and ensure it remains writable by nobody. Generate a Railway public domain and redeploy if it was assigned after startup. The service reads RAILWAY_PUBLIC_DOMAIN into its MCP host allowlist. Check /healthz for 120 restaurants and 3000 dishes. Use the HTTPS domain for the web app, /api/eval/token and /mcp. Check credit balance before judging and allow time for a cold start. Leave GENIE_API_KEY unset for the offline evaluation path.
@@ -134,5 +142,6 @@ This is an AI-assisted hackathon prototype. The participant supplied the brief a
 | 25 Dec 2026 | Extended group orders, multi-turn editing, language support, deployment and CI. Verified the HTTP tools with MCP Inspector, tested a group checkout in two browsers and fixed the container startup directory and public host configuration. |
 | 26 Dec 2026 | Added the submission guide, environment template, login helper, database adapter and device hints. Tested SQLite and PostgreSQL locally with 35/40 first-turn successes each. Browser hints and hosted function calls were tested using mocks. |
 | 26 Dec 2026 | Deployed Render and Neon, fixed the container home directory for TLS and verified the live catalogue, test token, eight typed MCP tools, chat preview and invalid confirmation rejection. |
+| 26 Dec 2026 | Added independent web hosting, health checks and a gateway to handle Render cold starts. Tested guest chat and MCP access under the public /twiggy base path. |
 
 These are development activity dates. The public GitHub repository was created on 25 December. Its history does not cover five days. The demo's reported evaluation uses the deterministic planner. No external model was used to grade its own output.

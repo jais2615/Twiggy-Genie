@@ -215,6 +215,25 @@
         width: 65%;
       }
     }
+    #connection {
+      margin: 0 0 16px;
+      padding: 12px 16px;
+      background: #e6efdf;
+      border-radius: 15px;
+      color: #254632;
+      font-size: 15px;
+    }
+    #connection:not([hidden]) { display: flex; gap: 12px; align-items: center; }
+    #connection span { flex: 1; }
+    #connection.connecting::before {
+      content: ""; width: 14px; height: 14px; flex-shrink: 0;
+      border: 2px solid #aec7a9; border-top-color: #22563c;
+      border-radius: 50%; animation: turn 1s linear infinite;
+    }
+    @keyframes turn { to { transform: rotate(360deg) } }
+    @media (prefers-reduced-motion: reduce) {
+      #connection.connecting::before { animation: none; }
+    }
   </style>
   <header>
     <strong>twiggy<span style="color: #f47c37">✦</span></strong
@@ -250,6 +269,10 @@
           <path fill="#fffdf0" d="M40 4l7 21 21 7-21 7-7 20-7-20-21-7 21-7Z" />
         </svg>
       </section>
+      <div id="connection" role="status" class="connecting">
+        <span id="progress">Connecting to the kitchen…</span>
+        <button id="retry" hidden>Retry</button>
+      </div>
       <div class="row" id="ideas">
         <button>Spicy veg under ₹300</button><button>Masala dosa</button
         ><button>Something mild</button><button>My usual</button>
@@ -372,7 +395,9 @@
         body: JSON.stringify(data),
       });
       if (!r.ok) {
-        let j = await r.json();
+        let j = await r.json().catch(() => ({
+          detail: "Connection interrupted. Check your cart and orders before retrying.",
+        }));
         throw Object.assign(
           Error(j.detail?.[0]?.msg || j.detail || "Request failed"),
           { status: r.status },
@@ -515,6 +540,10 @@
     }
     async function send(x) {
       if (busy || !x.trim()) return;
+      if (!$("connection").hidden) {
+        $("promptBox").value = x;
+        return;
+      }
       busy = true;
       $("yes").hidden = true;
       line(x, "me");
@@ -713,6 +742,9 @@
       for (let [k, v] of Object.entries(p))
         if (form.elements[k]) form.elements[k].value = v ?? "";
       await refresh();
+      setConnecting(false);
+    }
+    async function watchOrders() {
       let seen = "";
       while (true) {
         try {
@@ -727,11 +759,53 @@
             }
           }
         } catch (e) {
-          if (e.status === 401) throw e;
+          if (e.status === 401) {
+            line("Session expired. Refresh to reconnect.");
+            return;
+          }
         }
         await new Promise((resolve) => setTimeout(resolve, 5000));
       }
     }
-    init().catch((e) => line(e.message + " · Open Profile to reconnect."));
+    function setConnecting(active) {
+      $("connection").hidden = !active;
+      $("connection").classList.toggle("connecting", active);
+      $("retry").hidden = true;
+      document.querySelectorAll("header button, aside button, #composer .primary, #mic")
+        .forEach(button => button.disabled = active);
+    }
+    async function start() {
+      setConnecting(true);
+      $("progress").textContent = "Connecting to the kitchen…";
+      const slow = setTimeout(() => {
+        $("progress").textContent = "The kitchen is waking up. This can take a minute. You can type your request now.";
+      }, 3000);
+      try {
+        const until = Date.now() + 90000;
+        do {
+          let ready = false;
+          try {
+            const r = await fetch("/healthz", {cache:"no-store", signal: AbortSignal.timeout(12000)});
+            ready = r.ok && (await r.json()).ok === true;
+          } catch {}
+          if (ready) {
+            await init();
+            watchOrders();
+            return;
+          }
+          await new Promise(resolve => setTimeout(resolve, 3000));
+        } while (Date.now() < until);
+        throw Error("Unavailable");
+      } catch {
+        $("connection").hidden = false;
+        $("connection").classList.remove("connecting");
+        $("progress").textContent = "Couldn’t connect to Twiggy. Your draft is saved here.";
+        $("retry").hidden = false;
+      } finally {
+        clearTimeout(slow);
+      }
+    }
+    $("retry").onclick = start;
+    start();
   </script>
 </html>
