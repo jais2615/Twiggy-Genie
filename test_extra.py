@@ -82,4 +82,21 @@ for r in json.load(open("data/restaurants.json")):
         fresh({**p, "city": r["city"]})
         m = tool("get_menu", restaurant_id=r["id"])
         assert "description" not in m and r["description"] not in str(m)
-print("Extra tests passed")
+
+
+fresh(p)
+assert (
+    h.post(
+        "/api/chat", json={"text": "test", "hint": {"action": "place_order"}}
+    ).status_code
+    == 422
+)
+assert h.post(
+    "/api/chat", json={"text": "rice", "hint": {"dish": "chicken"}}
+).is_success
+assert not tool("view_cart")["items"]
+assert "yes" in say("veg within 30 minutes under Rs 300")[0]
+assert tool("view_cart")["eta"] <= 30 and tool("view_cart")["total"] <= 300
+assert "place_order" not in say("yes but under 100")[1]
+assert "cancel_order" not in say("cancel the paneer only")[1]
+print("Model boundary and timing tests passed")

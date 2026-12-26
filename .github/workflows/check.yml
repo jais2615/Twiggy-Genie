@@ -21,3 +21,35 @@ jobs:
           python evaluate.py | tee /tmp/evals
           grep -q ', 0 violations,' /tmp/evals
       - run: docker build -t twiggy .
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+      RENDER: 'true'
+      RENDER_EXTERNAL_HOSTNAME: twiggy-ci.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: |
+          sh run > /tmp/twiggy.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          python demo_login.py >/dev/null
+          python test_flow.py
+          python test_extra.py
+          python evaluate.py | tee /tmp/pg-evals
+          grep -q ', 0 violations,' /tmp/pg-evals

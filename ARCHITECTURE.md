@@ -2,11 +2,50 @@
 
 The browser sends text to POST /api/chat. A deterministic planner uses an official ClientSession over loopback Streamable HTTP. External clients reach the same /mcp endpoint. Commerce REST requests pass through the same tools. FastMCP derives JSON schemas from annotations and Pydantic return models. The three components run in one process. Keeping one policy implementation avoids different checkout rules across clients.
 
+## Request paths
+
+```mermaid
+flowchart TD
+    Browser["Guest or signed-in browser"] -->|POST /api/chat| Agent["Genie planner"]
+    Browser -->|Cart controls| API["Commerce HTTP adapter"]
+    Browser -->|Profile or group invite| State["Account transaction"]
+    Agent -. Optional structured proposal .-> Model["Model adapter"]
+    Agent --> Client["Official MCP client"]
+    API --> Client
+    Client -->|Streamable HTTP| MCP["Authenticated /mcp"]
+    External["External assistant"] -->|Bearer token| MCP
+    MCP --> Tools["Eight typed tools"]
+    Tools --> Catalog["Sanitized restaurant and dish index"]
+    Tools --> State
+    State --> DB[("SQLite volume or PostgreSQL")]
+    DB --> Tracking["Elapsed-time status simulator"]
+    Tracking -->|Server-sent events| Browser
+```
+
+## Data model
+
+| Record | Key and relationship | Stored values |
+|---|---|---|
+| Restaurant | Seed ID such as R001 | Name, city, coordinates, cuisine, rating and open flag |
+| Dish | Seed ID such as D0001, linked by restaurant_id | Price, preparation time, spice, dietary tags, allergens and rating |
+| users | Generated id, unique optional email | Salt, scrypt password digest and account state as JSON. Guests have no login password |
+| sessions | Token digest, uid references a user logically | Expiry in epoch seconds. The raw bearer value is returned to the client |
+| invites | Invitation digest, unique owner and restaurant ID | Only one live link per owner, expires after 15 minutes |
+| Cart and preview | Nested in account state | Dish ID to quantity map, meal limits, complete priced snapshot, random confirmation ID, expiration and approval stage |
+| Orders | Nested by random order ID in the owner's state | Immutable basket copy, creation time and simulated status |
+
+## Storage and deployment trade-offs
+
+One ASGI worker runs the API, agent and MCP endpoint. Local and Railway deployments use SQLite with a write transaction. When DATABASE_URL is present, PostgreSQL uses a transaction and SELECT FOR UPDATE on the owner row. Both paths compare state before writing and roll back on failure. The synchronous connection keeps the demo small but can stall other requests during network I/O. No tool awaits another service while holding a row lock. A bus or database-backed event stream would be needed before adding workers because live tracking notifications are process-local.
+
+The database is separate per deployment. Links, profiles, orders and tokens from Railway do not move to a new host. Seed IDs remain identical. The health endpoint verifies the catalogue and process. Exercise token creation and a cart preview to check end-to-end database connectivity.
+
+
 ## State and trust
 
 Seed JSON is read on startup. Only structured catalogue fields are exposed. Restaurant descriptions are dropped before planning. The parser never executes catalogue strings. The UI renders chat and trace with textContent. Allergens are limited to the dataset vocabulary and the code trusts those annotations. This simulator cannot assess cross-contamination or unlisted ingredients.
 
-SQLite stores users with salted scrypt passwords and separate expiring session digests. Each user's JSON state contains profile, cart, preview, conversation flags and order history. BEGIN IMMEDIATE serializes changes. No await occurs inside a state transaction. This simple design rewrites history on updates and does not scale well. A production migration would split orders and lines into indexed tables, rotate credentials, expire guest data and add abuse controls.
+The database stores users with salted scrypt passwords and separate expiring session digests. Each user's JSON state contains profile, cart, preview, conversation flags and order history. On SQLite, BEGIN IMMEDIATE serializes changes. No await occurs inside a state transaction. This simple design rewrites history on updates and does not scale well. A production migration would split orders and lines into indexed tables, rotate credentials, expire guest data and add abuse controls.
 
 ## Why keep confirmation in code?
 
@@ -14,7 +53,7 @@ A text instruction is insufficient evidence of an approved basket. A random five
 
 ## Ask versus act
 
-A missing referent or vague request prompts one question. A recognized dish or constraints trigger search, ranking by rating then ETA and price, cart mutation and a preview. A failed search leaves the cart alone. The default profile budget is a hard total cap. Single-line edits retain recognized dietary and price constraints. “My usual” repeats the latest single-line order into an empty cart. Chat streams tool events and then response fragments. Tracking uses a separate authenticated SSE stream.
+A missing referent or vague request prompts one question. A recognized dish or constraints trigger search, ranking by rating then ETA and price, cart mutation and a preview. A failed search leaves the cart alone. The default profile budget is a hard total cap. Single-line edits retain recognized dietary and price constraints. “My usual” repeats the latest non-cancelled single-line order into an empty cart. Chat streams tool events and then response fragments. Tracking uses a separate authenticated SSE stream.
 
 The default planner is rule-based. Unsupported paraphrases, multiple simultaneous dishes, complex substitutions, negations and mixed languages can be misunderstood. Review each preview. Chat turns span multiple transactions, so concurrent clients can change the cart between steps.
 

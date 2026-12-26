@@ -38,4 +38,4 @@
 38 True No safe open match within your filters and budget. Try another dish?
 39 True Which dish should I change?
 40 True No safe open match within your filters and budget. Try another dish?
-35/40, 0 violations, 2.67 calls, 173.3 ms, $0 inference
+35/40, 0 violations, 2.67 calls, 175.1 ms, $0 inference

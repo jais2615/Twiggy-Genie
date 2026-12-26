@@ -1,8 +1,51 @@
 # Twiggy Genie
 
-A local ordering simulator for the India AI Open dataset. Python 3.12, FastAPI, SQLite, official Python MCP SDK, vanilla browser client. No provider key required.
+[Open the demo](https://twiggy-genie-production-f8fbcf60.up.railway.app/) · [Health](https://twiggy-genie-production-f8fbcf60.up.railway.app/healthz) · [Architecture](ARCHITECTURE.md) · [Evaluation output](results.txt)
+
+Genie builds a simulated food order from a catalogue of 120 restaurants and 3,000 dishes across six Indian cities. The chat and external assistants use the same eight MCP tools. No money changes hands.
+
+## Judge access and test logins
+
+Open the demo in a new private window. A fresh vegetarian Bengaluru guest is created automatically. No shared credentials or API key are required. Choose **Profile** to set the city, diet, allergens and budget. Saving changes clears the cart. Use **Switch to fresh guest** for another isolated session.
+
+For a registered account, use **Profile → Create account** with a unique fictional email and a throwaway password of 10 or more characters. Switch to a fresh guest, then use **Profile → Log in** with the same details. For local testing, run `python demo_login.py` after starting the server. It creates an isolated account, verifies login and prints the temporary credentials in your terminal. Tokens expire after 24 hours.
+
+| Try this | Expected behavior |
+|---|---|
+| “Spicy veg under ₹300 in 30 minutes, no peanuts” | Filter first, show a cart and wait for approval |
+| “Make it two” | Check the combined price against the original budget |
+| “Clear cart”, then “make it two” | Ask which dish to change |
+| “Order 30 masala dosa” with no default budget | If the total exceeds ₹2,000, require two separate approvals |
+| “Yes”, then “track” | Place only a valid pending order and report its current state |
+
+## Remote MCP
+
+Use Streamable HTTP at `https://twiggy-genie-production-f8fbcf60.up.railway.app/mcp`. Create a new test user with the following request.
+
+```sh
+curl -fsS https://twiggy-genie-production-f8fbcf60.up.railway.app/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
+```
+
+Pass the returned token as `Authorization: Bearer <token>` on every MCP request. Each call creates a different user. Keep one token for the whole scenario. See [MCP Inspector](#mcp-inspector) below for arguments and checkout steps.
+
+## Feature status
+
+| Area | Implementation and boundaries |
+|---|---|
+| Auth and commerce | Guest and registered users, profile restrictions, city and ETA filtering, one restaurant per cart, simulated status and cancellation |
+| MCP | Eight typed tools, bearer auth, five-minute single-use preview, extra approval over ₹2,000 |
+| Chat | Streamed tool events, response fragments, quantity edits, named swaps, clarification, cart and SSE updates. Request one new dish per turn |
+| Safety | Filters use dataset labels. Restaurant descriptions are discarded. The demo cannot verify kitchen cross-contact |
+| Extras | Invite links, last non-cancelled single-line meal, time-of-day prompts, common Hinglish phrases and browser-dependent speech |
+| Models | Deterministic planner by default. Optional hosted tool calling and device hints are described below. No hosted model is required for the demo |
+| Testing | First-turn sample suite, checkout regression tests, separate PostgreSQL and SQLite runs. Hidden tests are unavailable |
+
 
 ## Run
+
+Use Python 3.12. No secrets are needed for the SQLite demo. [Example settings](.env.example) list every configurable variable. Export settings into the process environment or set them in the hosting dashboard. The application does not automatically load a .env file.
 
     python -m venv .venv
     source .venv/bin/activate
@@ -20,6 +63,8 @@ Add a dish, choose Invite friends, and share the generated link with a second br
 Try “mujhe ek masala dosa 400 ke andar bina moongfali”, “isko do kar do”, “make the dosa three”, “remove dosa”, “clear cart”, “haan” or “my usual”. Add separate dishes in separate turns. The second suggestion changes with the hour in India. Dictation requires browser permission and has not been microphone-tested.
 
 ## Optional model
+
+When a browser reports that its Prompt API model is already available, an **On-device AI** checkbox appears. It is off by default. It can suggest only dish words, a diet and spice preference. The server validates these fields and rejects additional actions. No model download is triggered. Unsupported browsers keep the ordinary chat workflow. A simulated browser model exercised this path. Real on-device inference depends on browser support.
 
 The offline planner is the default. To enable function calling, configure GENIE_API_KEY as a server secret, GENIE_MODEL for your chosen model and GENIE_ENDPOINT for an OpenAI-compatible chat completions endpoint. Defaults are gpt-4o-mini and https://api.openai.com/v1/chat/completions. Keep secrets out of source and browser code. Restart the server. The trace distinguishes model proposals and local fallback. Unset the key for the reproducible baseline. The provider receives meal text and cart line names and quantities. Use fictional data and enforce rate limits before exposing a paid key.
 
@@ -48,8 +93,10 @@ With the service running in a separate terminal, run python evaluate.py and pyth
 | Successful first turns | 35/40 (87.5%) |
 | Measured constraint violations | 0 |
 | Mean agent tool calls | 2.67 |
-| Mean chat latency | 173.3 ms |
+| Mean chat latency | 175.1 ms |
 | Model inference | $0 |
+
+A second local run on PostgreSQL 16 returned 35/40, zero measured violations, 2.67 calls and 182.9 ms mean latency. Both times are local measurements.
 
 The 40 profiles/requests have 13 unique texts. Time covers streamed chat through completion, excluding setup and verification calls. No hosting or speech costs included. The script checks the resulting cart, diet, recorded allergens, budget, premature placement, clarification and selected dish/ETA requirements. It does not judge every preference or prove safety on unseen tasks. Refusal counts only where allowed, including row 5 where the ₹400 hard cap precludes ₹2,000 checkout. test_flow.py exercises the high-value second challenge separately, concurrent redemption, auth, user isolation, edits, cancellation and invalid confirmations.
 
@@ -57,8 +104,26 @@ Misses were row 6 (Spice House 7 absent, Genie asked for a local restaurant), 15
 
 ## Deployment
 
-Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. Docker and public hosting are unverified. No real payments or delivery.
+Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. GitHub Actions builds the image. Railway has served the public app and MCP endpoint. No real payments or delivery.
 
 ### Railway
 
 Deploy the repo as one Docker service. Attach a persistent volume at /store before using real profiles. The container prepares /store/state and drops privileges before serving traffic. For existing standalone Docker volumes set DB to the previous database path and ensure it remains writable by nobody. Generate a Railway public domain and redeploy if it was assigned after startup. The service reads RAILWAY_PUBLIC_DOMAIN into its MCP host allowlist. Check /healthz for 120 restaurants and 3000 dishes. Use the HTTPS domain for the web app, /api/eval/token and /mcp. Check credit balance before judging and allow time for a cold start. Leave GENIE_API_KEY unset for the offline evaluation path.
+
+### Render and PostgreSQL
+
+The [Render Blueprint](render.yaml) describes one free Docker web service. Create a separate Neon Free project, preferably in the same region. Set DATABASE_URL in Render's secret environment to the pooled PostgreSQL URL with SSL enabled. Render's built-in 30-day PostgreSQL trial is unnecessary. The service stops at startup if Render has no database URL. Tables initialize on first start. The pre-existing Railway service continues to use its own volume.
+
+Use a single worker. Render supplies RENDER_EXTERNAL_HOSTNAME, which is added to the MCP allowlist. After provisioning, use the new domain for every request, including token creation, and verify /healthz, MCP initialize, tools/list and a chat preview. Never reuse credentials across deployments. Free services can sleep and have usage caps.
+
+## AI usage log
+
+This is an AI-assisted hackathon prototype. The participant supplied the brief and dataset, directed the project and authorized repository and hosting access. ChatGPT with Codex wrote substantial portions of the application, tests and documentation, ran checks and assisted with deployment.
+
+| Date (IST) | Work and evidence |
+|---|---|
+| 22 Dec 2026 | Inspected seed files, generated the FastAPI backend, MCP server, browser UI, rule-based planner and evaluation harness. Investigated a false chicken biryani match and separated restaurant and dish matching. |
+| 25 Dec 2026 | Extended group orders, multi-turn editing, language support, deployment and CI. Verified the HTTP tools with MCP Inspector, tested a group checkout in two browsers and fixed the container startup directory and public host configuration. |
+| 26 Dec 2026 | Added the submission guide, environment template, login helper, database adapter and device hints. Tested SQLite and PostgreSQL locally with 35/40 first-turn successes each. Browser hints and hosted function calls were tested using mocks. |
+
+These are development activity dates. The public GitHub repository was created on 25 December. Its history does not cover five days. The demo's reported evaluation uses the deterministic planner. No external model was used to grade its own output.

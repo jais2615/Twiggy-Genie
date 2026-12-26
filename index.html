@@ -289,6 +289,9 @@
       </form>
       <small
         ><label><input type="checkbox" id="speak" /> Read replies aloud</label>
+        <label id="deviceChoice" hidden>
+          · <input id="device" type="checkbox" /> On-device AI</label
+        >
         · Simulated orders</small
       >
     </article>
@@ -370,7 +373,10 @@
       });
       if (!r.ok) {
         let j = await r.json();
-        throw Error(j.detail?.[0]?.msg || j.detail || "Request failed");
+        throw Object.assign(
+          Error(j.detail?.[0]?.msg || j.detail || "Request failed"),
+          { status: r.status },
+        );
       }
       return r;
     }
@@ -451,6 +457,62 @@
         for (let l of arr) if (l) yield l;
       }
     }
+    // Optional local model. Never request a download or send a session credential.
+    async function deviceHint(message) {
+      if (
+        !$("device").checked ||
+        /^(yes|no|confirm|cancel|place|track|preview|make |remove|clear|swap|replace|haan|nahi)/i.test(
+          message,
+        )
+      )
+        return;
+      let session;
+      try {
+        const schema = {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            dish: { type: "string", pattern: "^[A-Za-z ]{0,60}$" },
+            spice: { type: "string", enum: ["mild", "spicy", "any"] },
+            diet: { type: "string", enum: ["veg", "jain", "any"] },
+          },
+          required: ["dish", "spice", "diet"],
+        };
+        session = await LanguageModel.create({
+          initialPrompts: [
+            {
+              role: "system",
+              content:
+                "Extract only explicitly requested Indian dish keywords in English. Use an empty dish when ambiguous. Use any for unspecified spice or diet. Never suggest actions.",
+            },
+          ],
+        });
+        const h = JSON.parse(
+          await session.prompt(message, {
+            responseConstraint: schema,
+            signal: AbortSignal.timeout(5000),
+          }),
+        );
+        if (
+          /^[a-z ]{0,60}$/i.test(h.dish) &&
+          ["mild", "spicy", "any"].includes(h.spice) &&
+          ["veg", "jain", "any"].includes(h.diet)
+        )
+          return { dish: h.dish, spice: h.spice, diet: h.diet };
+      } catch {
+        $("device").checked = false;
+        line("Device model unavailable. Using the server planner.");
+      } finally {
+        session?.destroy();
+      }
+    }
+    if (window.LanguageModel?.availability) {
+      LanguageModel.availability()
+        .then((state) => {
+          $("deviceChoice").hidden = state !== "available";
+        })
+        .catch(() => {});
+    }
     async function send(x) {
       if (busy || !x.trim()) return;
       busy = true;
@@ -462,11 +524,17 @@
           head = el(trace, "summary", "Checking…"),
           reply = line(""),
           tools = [];
-        for await (let l of lines(await api("chat", { text: x }))) {
+        for await (let l of lines(
+          await api("chat", { text: x, hint: await deviceHint(x) }),
+        )) {
           let v = JSON.parse(l);
           if (v.planner) {
             tools.push(
-              v.planner === "model" ? "AI meal plan" : "Local fallback",
+              v.planner === "model"
+                ? "AI meal plan"
+                : v.planner === "device"
+                  ? "On-device AI"
+                  : "Local fallback",
             );
             continue;
           }
@@ -608,7 +676,19 @@
         sessionStorage.token = token = (
           await json("eval/token", { city: "Bengaluru", diet: "veg" })
         ).token;
-      let p = await json("profile");
+      let p;
+      try {
+        p = await json("profile");
+      } catch (e) {
+        if (e.status !== 401) throw e;
+        sessionStorage.token = token = (
+          await json("eval/token", { city: "Bengaluru", diet: "veg" })
+        ).token;
+        p = await json("profile");
+        line(
+          "Session expired. You're in a new guest cart. Log in via Profile to restore a registered account.",
+        );
+      }
       await join();
       const hour = Number(
         new Intl.DateTimeFormat("en-GB", {
@@ -633,13 +713,23 @@
       for (let [k, v] of Object.entries(p))
         if (form.elements[k]) form.elements[k].value = v ?? "";
       await refresh();
-      for await (let l of lines(await api("events"))) {
-        if (l.startsWith("data: ")) {
-          let o = JSON.parse(l.slice(6));
-          $("status").textContent =
-            o.status.replaceAll("_", " ") + " · ₹" + o.cart.total;
-          line($("status").textContent);
+      let seen = "";
+      while (true) {
+        try {
+          for await (let l of lines(await api("events"))) {
+            if (l.startsWith("data: ")) {
+              let o = JSON.parse(l.slice(6));
+              if (seen === o.order_id + o.status) continue;
+              seen = o.order_id + o.status;
+              $("status").textContent =
+                o.status.replaceAll("_", " ") + " · ₹" + o.cart.total;
+              line($("status").textContent);
+            }
+          }
+        } catch (e) {
+          if (e.status === 401) throw e;
         }
+        await new Promise((resolve) => setTimeout(resolve, 5000));
       }
     }
     init().catch((e) => line(e.message + " · Open Profile to reconnect."));

@@ -1,6 +1,7 @@
-from planner import interpret, translate
-import json, math, os, sqlite3, secrets, time, hashlib, re, asyncio
-from contextlib import contextmanager, asynccontextmanager
+from planner import interpret, translate, Plan
+import json, math, os, secrets, time, hashlib, re, asyncio
+from contextlib import asynccontextmanager
+from storage import Store, duplicate
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
@@ -74,10 +75,7 @@ class Signup(Login, Profile):
     pass
 
 
-db = sqlite3.connect(os.getenv("DB", "twiggy.db"), isolation_level=None)
-db.executescript(
-    "CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,salt BLOB,pw BLOB,state TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER,expires REAL);"
-)
+db = Store()
 
 
 def digest(t):
@@ -100,7 +98,7 @@ def create(p, email=None, pw=None, s=None):
     s = s or secrets.token_bytes(16)
     try:
         uid = db.execute(
-            "INSERT INTO users(email,salt,pw,state) VALUES(?,?,?,?)",
+            "INSERT INTO users(email,salt,pw,state) VALUES(?,?,?,?) RETURNING id",
             (
                 email,
                 s,
@@ -109,8 +107,8 @@ def create(p, email=None, pw=None, s=None):
                     dict(profile=p, cart={}, orders={}, preview=None, pending=None)
                 ),
             ),
-        ).lastrowid
-    except sqlite3.IntegrityError:
+        ).fetchone()[0]
+    except duplicate:
         raise HTTPException(409, "Email already registered")
     return session(uid)
 
@@ -135,24 +133,12 @@ def state(t):
     return account(uid(t))
 
 
-@contextmanager
-def account(i):
-    # No await inside a transaction. All calls run on the event loop.
-    db.execute("BEGIN IMMEDIATE")
-    try:
-        u = json.loads(
-            db.execute("SELECT state FROM users WHERE id=?", (i,)).fetchone()[0]
-        )
-        yield u
-        db.execute("UPDATE users SET state=? WHERE id=?", (json.dumps(u), i))
-        db.commit()
-    except BaseException:
-        db.rollback()
-        raise
-
+account = db.account
 
 hosts = os.getenv("HOSTS", "localhost:*,127.0.0.1:*,localhost,127.0.0.1").split(",")
 if domain := os.getenv("RAILWAY_PUBLIC_DOMAIN"):
+    hosts.append(domain)
+if domain := os.getenv("RENDER_EXTERNAL_HOSTNAME"):
     hosts.append(domain)
 m = FastMCP(
     "Twiggy",
@@ -195,7 +181,7 @@ async def authenticate(req: Request, call_next):
 
 @app.get("/healthz")
 async def health():
-    db.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+    # Avoid waking a sleeping database on every platform health probe.
     return {"ok": True, "restaurants": len(R), "dishes": len(D)}
 
 
@@ -497,11 +483,6 @@ def change(u, dish_id, quantity, mode, replace_dish_id):
 
 
 # Only a hash of the short-lived invitation is stored. No guest receives the owner's session.
-db.execute(
-    "CREATE TABLE IF NOT EXISTS invites(key TEXT PRIMARY KEY, owner INTEGER UNIQUE, restaurant TEXT, expires REAL)"
-)
-
-
 @app.post("/api/share")
 async def share(request: Request):
     t = bearer(request)
@@ -511,7 +492,7 @@ async def share(request: Request):
         key = secrets.token_urlsafe(24)
         rid = D[next(iter(u["cart"]))]["restaurant_id"]
         db.execute(
-            "INSERT OR REPLACE INTO invites VALUES(?,?,?,?)",
+            "INSERT INTO invites VALUES(?,?,?,?) ON CONFLICT(owner) DO UPDATE SET key=excluded.key, restaurant=excluded.restaurant, expires=excluded.expires",
             (digest(key), uid(t), rid, time.time() + 900),
         )
         return {"invite": key}
@@ -540,6 +521,11 @@ async def join(request: Request, j: Join):
         raise HTTPException(410, "Invite ended")
     owner, rid = row
     with account(owner) as u:
+        if not db.execute(
+            "SELECT 1 FROM invites WHERE key=? AND expires>?",
+            (digest(j.invite), time.time()),
+        ).fetchone():
+            raise HTTPException(410, "Invite ended")
         if not u["cart"] or D[next(iter(u["cart"]))]["restaurant_id"] != rid:
             raise HTTPException(410, "Cart changed")
         friend = json.loads(
@@ -611,6 +597,7 @@ async def place_order(
         k = secrets.token_hex(10)
         o = Order(order_id=k, status="PLACED", cart=b, created=time.time())
         u["orders"][k] = o.model_dump()
+        signal_order(uid(bearer(ctx.request_context.request)))
         db.execute(
             "DELETE FROM invites WHERE owner=?",
             (uid(bearer(ctx.request_context.request)),),
@@ -649,6 +636,7 @@ async def cancel_order(ctx: Context, order_id: str) -> Order:
         o = current(u, order_id)
         check(o.status in ("PLACED", "ACCEPTED"), "Too late to cancel")
         u["orders"][o.order_id]["status"] = "CANCELLED"
+        signal_order(uid(bearer(ctx.request_context.request)))
         return current(u, order_id)
 
 
@@ -675,25 +663,60 @@ async def commerce(name: str, request: Request, args: dict):
         return r.structuredContent
 
 
+# Single worker. Notify active subscribers without keeping a remote database awake.
+subscribers: dict[int, set[asyncio.Event]] = {}
+
+
+def signal_order(owner):
+    for event in subscribers.get(owner, ()):
+        event.set()
+
+
 @app.get("/api/events")
 async def events(request: Request):
     t = bearer(request)
-    uid(t)
+    owner = uid(t)
 
     async def stream():
         last = None
-        while True:
-            with state(t) as u:
-                o = current(u, "") if u["orders"] else None
-            if o and last != (o.order_id, o.status):
-                last = (o.order_id, o.status)
-                yield "data: " + o.model_dump_json() + "\n\n"
-            await asyncio.sleep(2)
+        event = asyncio.Event()
+        listeners = subscribers.setdefault(owner, set())
+        listeners.add(event)
+        try:
+            while True:
+                event.clear()
+                with state(t) as u:
+                    o = current(u, "") if u["orders"] else None
+                if o and last != (o.order_id, o.status):
+                    last = (o.order_id, o.status)
+                    yield "data: " + o.model_dump_json() + "\n\n"
+                if not o or o.status in ("CANCELLED", "DELIVERED"):
+                    yield ": idle\n\n"
+                    await event.wait()
+                else:
+                    await asyncio.sleep(2)
+        finally:
+            listeners.discard(event)
+            if not listeners:
+                subscribers.pop(owner, None)
 
-    return StreamingResponse(stream(), media_type="text/event-stream")
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+class LocalHint(BaseModel):
+    model_config = {"extra": "forbid"}
+    # A browser hint can narrow a search. It cannot select a mutation or checkout.
+    dish: str = Field(default="", max_length=60, pattern=r"^[A-Za-z ]*$")
+    spice: Literal["mild", "spicy", "any"] = "any"
+    diet: Literal["veg", "jain", "any"] = "any"
 
 
 class Message(BaseModel):
+    hint: LocalHint | None = None
     text: str = Field(min_length=1, max_length=500)
 
 
@@ -702,7 +725,7 @@ words = set(
 ) - {"veg"}
 
 
-async def respond(t, x, call, notify):
+async def respond(t, x, call, notify, hint=None):
     x = (
         x.lower()
         .strip(" .!?")
@@ -732,6 +755,14 @@ async def respond(t, x, call, notify):
         return "Placed · " + o["order_id"]
     if x in ("no", "nahi", "stop"):
         return "Checkout stopped. Your cart is saved."
+    if x.startswith("cancel") and x not in (
+        "cancel",
+        "cancel order",
+        "cancel my order",
+        "cancel the order",
+        "cancel my last order",
+    ):
+        return "Do you want to cancel the latest placed order or clear your cart?"
     if x.startswith(("track", "cancel", "status")):
         o = await call("track_order")
         if x.startswith("cancel"):
@@ -761,7 +792,13 @@ async def respond(t, x, call, notify):
         for i in items:
             await call("add_to_cart", dish_id=i["id"], quantity=0, mode="set")
         return "Cart cleared."
-    if "usual" in x:
+    if x in (
+        "usual",
+        "my usual",
+        "the usual",
+        "order my usual",
+        "repeat my last order",
+    ):
         with state(t) as u:
             previous = next(
                 (
@@ -792,7 +829,11 @@ async def respond(t, x, call, notify):
         x,
     ):
         return "I cannot verify that exclusion. Would you like to review your profile?"
-    plan = await interpret(x, items, notify)
+    if hint and not os.getenv("GENIE_API_KEY"):
+        plan = Plan(action="add", **hint.model_dump())
+        notify({"planner": "device"})
+    else:
+        plan = await interpret(x, items, notify)
     if plan and plan.action == "clarify":
         return "Which dish or quantity did you mean?"
     swap = bool(re.search(r"\b(swap|replace|less spicy|change .* to)\b", x)) or bool(
@@ -839,7 +880,7 @@ async def respond(t, x, call, notify):
         a
         for a in hazards
         if re.search(
-            r"(?:without |no |allergic to |avoid )"
+            r"(?:without |no |allergic to |allergy to |avoid )"
             + a.replace("_", " ")
             + r"s?\b|"
             + a.replace("_", " ")
@@ -847,7 +888,9 @@ async def respond(t, x, call, notify):
             x,
         )
     ]
-    if any(a in x for a in ["no nuts", "nut free", "nut-free"]):
+    if re.search(
+        r"\b(?:no|avoid|without|allergic to|allergy to) nuts?\b|\bnut[- ]free\b", x
+    ):
         avoid += ["peanut", "tree_nut"]
     for a in hazards:
         name = a.replace("_", " ")
@@ -877,7 +920,11 @@ async def respond(t, x, call, notify):
         ),
         "",
     )
-    cap = number(r"(?:under|below|within|budget|max)\s*₹?\s*(\d+)")
+    cap = number(
+        r"(?:under|below|within|budget(?: of)?|max|up to|less than)\s*(?:₹|rs\.?|inr)?\s*(\d+)\b(?!\s*min)"
+    )
+    if cap is None:
+        cap = number(r"(?:₹|rs\.?|inr)\s*(\d+)\b")
     eta = number(r"(\d+)\s*min")
     if plan:
         if plan.max_total:
@@ -997,7 +1044,9 @@ async def chat(request: Request, msg: Message):
                         return r.structuredContent
 
                     try:
-                        answer = await respond(t, msg.text, call, queue.put_nowait)
+                        answer = await respond(
+                            t, msg.text, call, queue.put_nowait, msg.hint
+                        )
                     except ValueError as e:
                         answer = str(e)
                     for part in re.findall(r"\S+\s*", answer):

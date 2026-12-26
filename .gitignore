@@ -7,3 +7,5 @@ upload/
 .ruff_cache/
 *.zip
 .git/
+
+!.env.example
