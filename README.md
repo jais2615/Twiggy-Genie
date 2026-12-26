@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-[Open the demo](https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy) · [Health](https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy/healthz) · [Architecture](ARCHITECTURE.md) · [Evaluation output](results.txt)
+[Open the demo](https://twiggy-genie-psi-brown.vercel.app) · [Health](https://twiggy-genie-psi-brown.vercel.app/healthz) · [Architecture](ARCHITECTURE.md) · [Evaluation output](results.txt)
 
 Genie builds a simulated food order from a catalogue of 120 restaurants and 3,000 dishes across six Indian cities. The chat and external assistants use the same eight MCP tools. No money changes hands.
 
@@ -20,12 +20,12 @@ For a registered account, use **Profile → Create account** with a unique ficti
 
 ## Remote MCP
 
-Use the full base URL `https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy` including the path prefix. The hosting platform reserves its domain-root MCP path. If a client requires domain-root paths, the direct backend at `https://twiggy-genie-ifrt.onrender.com` also serves `/api/eval/token` and `/mcp` and can take a minute to wake. Both connect to the same account store.
+The public Vercel base URL is `https://twiggy-genie-psi-brown.vercel.app`. Append the paths below directly. If the backend has been idle, allow up to 90 seconds for the first token request.
 
-Use Streamable HTTP at `https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy/mcp`. Create a new test user with the following request.
+Use Streamable HTTP at `https://twiggy-genie-psi-brown.vercel.app/mcp`. Create a new test user with the following request.
 
 ```sh
-curl -fsS https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy/api/eval/token \
+curl -fsS https://twiggy-genie-psi-brown.vercel.app/api/eval/token \
   -H 'Content-Type: application/json' \
   -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
 ```
@@ -114,13 +114,13 @@ Separate safety tests in `test_extra.py` verify that all five leave the cart emp
 
 ## Deployment
 
-Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. GitHub Actions builds the image. The public demo runs on Render Free with Neon Free PostgreSQL in Singapore. No real payments or delivery.
+Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. GitHub Actions builds the image. The commerce backend runs on Render Free with Neon Free PostgreSQL in Singapore. No real payments or delivery.
 
 ### Public demo gateway
 
-The public demo is a Cloudflare Worker hosted through ChatGPT Sites. It serves the embedded HTML even if Render is asleep. Run `node edge/build.mjs > index.js` in a disposable checkout to emit the Worker module. The page probes health before starting a session. The gateway checks readiness before forwarding evaluation token and MCP requests, never replays a checkout, and forwards only selected headers to a fixed Render origin. Authentication and business logic remain in FastAPI. Client timeouts can still interrupt a cold start.
+Vercel Hobby serves the static HTML independently of Render. The frontend checks readiness and lets you draft a message while the server wakes up. The Node gateway forwards requests to the fixed Render backend and passes through streaming responses. It retries health probes before token creation and MCP calls. It never automatically repeats an order. Cold starts can still exceed a client's timeout.
 
-An optional Vercel configuration publishes only the static page and a Node gateway for domain-root routes. Run `node --test test_gateway.mjs` to simulate a failed health check and a lost checkout response. This configuration is not the current live host.
+The production deployment was uploaded directly using `index.html`, `api/gateway.mjs` and `vercel.json`. Redeploy those files after frontend or gateway changes. Run `node --test test_gateway.mjs` for simulated startup and interrupted checkout checks. The Render application uses Neon PostgreSQL. The [backup demo](https://twiggy-genie.toastyisle16384.chatgpt.site/twiggy) uses the same Render backend and adds a /twiggy base path.
 
 ### Railway
 
@@ -143,5 +143,6 @@ This is an AI-assisted hackathon prototype. The participant supplied the brief a
 | 26 Dec 2026 | Added the submission guide, environment template, login helper, database adapter and device hints. Tested SQLite and PostgreSQL locally with 35/40 first-turn successes each. Browser hints and hosted function calls were tested using mocks. |
 | 26 Dec 2026 | Deployed Render and Neon, fixed the container home directory for TLS and verified the live catalogue, test token, eight typed MCP tools, chat preview and invalid confirmation rejection. |
 | 26 Dec 2026 | Added independent web hosting, health checks and a gateway to handle Render cold starts. Tested guest chat and MCP access under the public /twiggy base path. |
+| 26 Dec 2026 | Published the Vercel gateway and verified root-level token creation, chat, MCP initialization, eight tools, unauthenticated rejection and invalid confirmation rejection. |
 
 These are development activity dates. The public GitHub repository was created on 25 December. Its history does not cover five days. The demo's reported evaluation uses the deterministic planner. No external model was used to grade its own output.
