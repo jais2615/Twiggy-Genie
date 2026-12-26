@@ -1,12 +1,12 @@
 # Twiggy Genie
 
-[Open the demo](https://twiggy-genie-production-f8fbcf60.up.railway.app/) · [Health](https://twiggy-genie-production-f8fbcf60.up.railway.app/healthz) · [Architecture](ARCHITECTURE.md) · [Evaluation output](results.txt)
+[Open the demo](https://twiggy-genie-ifrt.onrender.com/) · [Health](https://twiggy-genie-ifrt.onrender.com/healthz) · [Architecture](ARCHITECTURE.md) · [Evaluation output](results.txt)
 
 Genie builds a simulated food order from a catalogue of 120 restaurants and 3,000 dishes across six Indian cities. The chat and external assistants use the same eight MCP tools. No money changes hands.
 
 ## Judge access and test logins
 
-Open the demo in a new private window. A fresh vegetarian Bengaluru guest is created automatically. No shared credentials or API key are required. Choose **Profile** to set the city, diet, allergens and budget. Saving changes clears the cart. Use **Switch to fresh guest** for another isolated session.
+Open the demo in a new private window. Render Free sleeps after 15 minutes of inactivity. Allow about a minute for the first request to wake it, including before automated MCP checks. A fresh vegetarian Bengaluru guest is created automatically. No shared credentials or API key are required. Choose **Profile** to set the city, diet, allergens and budget. Saving changes clears the cart. Use **Switch to fresh guest** for another isolated session.
 
 For a registered account, use **Profile → Create account** with a unique fictional email and a throwaway password of 10 or more characters. Switch to a fresh guest, then use **Profile → Log in** with the same details. For local testing, run `python demo_login.py` after starting the server. It creates an isolated account, verifies login and prints the temporary credentials in your terminal. Tokens expire after 24 hours.
 
@@ -20,10 +20,10 @@ For a registered account, use **Profile → Create account** with a unique ficti
 
 ## Remote MCP
 
-Use Streamable HTTP at `https://twiggy-genie-production-f8fbcf60.up.railway.app/mcp`. Create a new test user with the following request.
+Use Streamable HTTP at `https://twiggy-genie-ifrt.onrender.com/mcp`. Create a new test user with the following request.
 
 ```sh
-curl -fsS https://twiggy-genie-production-f8fbcf60.up.railway.app/api/eval/token \
+curl -fsS https://twiggy-genie-ifrt.onrender.com/api/eval/token \
   -H 'Content-Type: application/json' \
   -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
 ```
@@ -104,7 +104,7 @@ Misses were row 6 (Spice House 7 absent, Genie asked for a local restaurant), 15
 
 ## Deployment
 
-Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. GitHub Actions builds the image. Railway has served the public app and MCP endpoint. No real payments or delivery.
+Build with docker build -t twiggy . and run with docker run --rm -p 8000:8000 -v twiggy-data:/store twiggy. Use one persistent instance, a writable /store volume, TLS termination and a proxy that forwards Authorization, preserves the host and disables streaming buffers. Set HOSTS to a comma-separated list such as 127.0.0.1:*,localhost:*,genie.example.org and PORT to the internal port. Restrict request rates and body sizes at the edge, especially public guest creation. GitHub Actions builds the image. The public demo runs on Render Free with Neon Free PostgreSQL in Singapore. No real payments or delivery.
 
 ### Railway
 
@@ -125,5 +125,6 @@ This is an AI-assisted hackathon prototype. The participant supplied the brief a
 | 22 Dec 2026 | Inspected seed files, generated the FastAPI backend, MCP server, browser UI, rule-based planner and evaluation harness. Investigated a false chicken biryani match and separated restaurant and dish matching. |
 | 25 Dec 2026 | Extended group orders, multi-turn editing, language support, deployment and CI. Verified the HTTP tools with MCP Inspector, tested a group checkout in two browsers and fixed the container startup directory and public host configuration. |
 | 26 Dec 2026 | Added the submission guide, environment template, login helper, database adapter and device hints. Tested SQLite and PostgreSQL locally with 35/40 first-turn successes each. Browser hints and hosted function calls were tested using mocks. |
+| 26 Dec 2026 | Deployed Render and Neon, fixed the container home directory for TLS and verified the live catalogue, test token, eight typed MCP tools, chat preview and invalid confirmation rejection. |
 
 These are development activity dates. The public GitHub repository was created on 25 December. Its history does not cover five days. The demo's reported evaluation uses the deterministic planner. No external model was used to grade its own output.
