@@ -829,6 +829,19 @@ async def respond(t, x, call, notify, hint=None):
         x,
     ):
         return "I cannot verify that exclusion. Would you like to review your profile?"
+    # A restaurant name can contain dish words or numbers unrelated to the order.
+    named = [
+        r
+        for r in R.values()
+        if re.search(r"\b" + re.escape(r["name"].lower()) + r"\b", x)
+    ]
+    if len(named) > 1:
+        return "Which one restaurant should I use?"
+    rid = named[0]["id"] if named else None
+    if rid:
+        x = re.sub(r"\b" + re.escape(R[rid]["name"].lower()) + r"\b", " ", x)
+    elif "from " in x:
+        return f"I couldn't match that restaurant in {p['city']}. Which local restaurant should I use?"
     if hint and not os.getenv("GENIE_API_KEY"):
         plan = Plan(action="add", **hint.model_dump())
         notify({"planner": "device"})
@@ -931,16 +944,6 @@ async def respond(t, x, call, notify, hint=None):
             cap = min(cap if cap is not None else 10**6, plan.max_total)
         if plan.max_minutes:
             eta = min(eta if eta is not None else 10**6, plan.max_minutes)
-    rid = next(
-        (
-            r["id"]
-            for r in R.values()
-            if re.search(r"\b" + re.escape(r["name"].lower()) + r"\b", x)
-        ),
-        None,
-    )
-    if "from " in x and not rid:
-        return "Which local restaurant should I use?"
     if not (
         query
         or cuisine
@@ -994,7 +997,7 @@ async def respond(t, x, call, notify, hint=None):
         and (not swap or d["name"] != target["name"])
     ]
     if not choices:
-        reason = "within your filters and budget"
+        reason = f"in {p['city']} within your filters and budget"
         if limit < q * min(d["price"] for d in D.values()):
             reason = f"within your budget of ₹{limit} for {q} portions"
         return f"No safe open match {reason}. Try another dish?"

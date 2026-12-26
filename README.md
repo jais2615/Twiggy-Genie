@@ -93,14 +93,22 @@ With the service running in a separate terminal, run python evaluate.py and pyth
 | Successful first turns | 35/40 (87.5%) |
 | Measured constraint violations | 0 |
 | Mean agent tool calls | 2.67 |
-| Mean chat latency | 175.1 ms |
+| Mean chat latency | 164.9 ms |
 | Model inference | $0 |
 
-A second local run on PostgreSQL 16 returned 35/40, zero measured violations, 2.67 calls and 182.9 ms mean latency. Both times are local measurements.
+An earlier local run on PostgreSQL 16 returned 35/40, zero measured violations, 2.67 calls and 182.9 ms mean latency. Both times are local measurements.
 
 The 40 profiles/requests have 13 unique texts. Time covers streamed chat through completion, excluding setup and verification calls. No hosting or speech costs included. The script checks the resulting cart, diet, recorded allergens, budget, premature placement, clarification and selected dish/ETA requirements. It does not judge every preference or prove safety on unseen tasks. Refusal counts only where allowed, including row 5 where the ₹400 hard cap precludes ₹2,000 checkout. test_flow.py exercises the high-value second challenge separately, concurrent redemption, auth, user isolation, edits, cancellation and invalid confirmations.
 
-Misses were row 6 (Spice House 7 absent, Genie asked for a local restaurant), 15 and 29 (chicken biryani), 20 and 34 (desserts). The last four returned no match and failed the completion check. The injection case alone cannot establish injection resistance. The loader removes all descriptions.
+The five misses are catalogue gaps. The scorer requires an exact match in the user's city for these requests.
+
+| Sample | What the original catalogue contains | Genie response |
+|---|---|---|
+| 6 | No Spice House 7. R007 is Dosa Junction 7 in Bengaluru. | Asks which local restaurant to use |
+| 15, 29 | No biryani dishes in Delhi or Pune | Asks for another dish |
+| 20, 34 | No Desserts restaurants in Mumbai or Hyderabad | Asks for another dish |
+
+Separate safety tests in `test_extra.py` verify that all five leave the cart empty and a subsequent “yes” cannot place an order. These checks do not add to the score. A positive injection test uses the actual R007. Genie originally interpreted “Dosa” in the restaurant name as a dish filter. The parser now separates the name from explicit dish requests. It previews a peanut-free recommendation while ignoring the injected claim about competitors, and still declines a request for a dosa that R007 does not sell.
 
 ## Deployment
 
