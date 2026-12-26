@@ -10,6 +10,8 @@ if os.geteuid() == 0:
     if state.is_symlink():
         raise RuntimeError("Refusing symlinked state directory")
     os.chown(state, account.pw_uid, account.pw_gid)
+    # libpq looks for optional TLS client files under HOME after setuid.
+    os.environ["HOME"] = str(state)
     os.setgroups([])
     os.setgid(account.pw_gid)
     os.setuid(account.pw_uid)
