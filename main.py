@@ -679,6 +679,21 @@ async def order_history(request: Request):
         return {"orders": orders}
 
 
+@app.post("/api/orders/{order_id}/cancel")
+async def cancel_order_http(order_id: str, request: Request):
+    with state(bearer(request)) as u:
+        order = u["orders"].get(order_id)
+        if not order:
+            raise HTTPException(404, "Order not found")
+        if order["status"] == "CANCELLED":
+            return {"order": Order(**order).model_dump()}
+        if time.time() - order["created"] > 60:
+            raise HTTPException(400, "The 60-second cancellation window has expired.")
+        order["status"] = "CANCELLED"
+        signal_order(uid(bearer(request)))
+        return {"order": Order(**order).model_dump()}
+
+
 @app.get("/api/events")
 async def events(request: Request):
     t = bearer(request)
