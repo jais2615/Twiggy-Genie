@@ -184,6 +184,8 @@
     #who {
       margin-left: auto;
     }
+.cancel-order { margin-top: 8px; border: 1px solid #b64a37; color: #963b2d; background: #fff7f4; border-radius: 9px; padding: 8px 12px; cursor: pointer; }
+    .cancel-order:disabled { opacity: .55; cursor: not-allowed; }
     .order-card {
       border: 1px solid #e1e1d8;
       border-radius: 16px;
@@ -494,6 +496,7 @@
       }
       el(c, "b", "Total   ₹" + b.total + " · " + b.eta + " min");
     }
+    let orderCountdown;
     async function refreshOrders() {
       const list = $("ordersList");
       try {
@@ -520,10 +523,46 @@
           el(card, "p", names);
           el(card, "p", `₹${order.cart.total} · ETA ${order.cart.eta} min`);
           el(card, "div", `Order #${order.order_id.slice(0, 8)} · ${new Date(order.created * 1000).toLocaleString()}`, "order-meta");
-          if (order.status === "CANCELLED") el(card, "small", "This order was cancelled.");
+          if (order.status === "CANCELLED") {
+            el(card, "small", "This order was cancelled.");
+          } else {
+            const deadline = order.created * 1000 + 60000;
+            if (Date.now() < deadline) {
+              const cancel = el(card, "button", "Cancel order", "cancel-order");
+              cancel.type = "button";
+              cancel.dataset.deadline = String(deadline);
+              cancel.dataset.orderId = order.order_id;
+              cancel.onclick = async () => {
+                if (Date.now() >= deadline) {
+                  cancel.disabled = true;
+                  cancel.textContent = "Cancellation window expired";
+                  return;
+                }
+                if (!confirm("Cancel this order? This cannot be undone.")) return;
+                cancel.disabled = true;
+                try {
+                  await json("orders/" + encodeURIComponent(order.order_id) + "/cancel", {});
+                  await refreshOrders();
+                  $("status").textContent = "Order cancelled.";
+                } catch (e) {
+                  alert(e.message);
+                  await refreshOrders();
+                }
+              };
+            }
+          }
           list.append(card);
         }
+        clearInterval(orderCountdown);
+        orderCountdown = setInterval(() => {
+          list.querySelectorAll(".cancel-order").forEach(button => {
+            const seconds = Math.max(0, Math.ceil((Number(button.dataset.deadline) - Date.now()) / 1000));
+            button.textContent = seconds ? "Cancel order (" + seconds + "s left)" : "Cancellation window expired";
+            button.disabled = seconds === 0;
+          });
+        }, 250);
       } catch (e) {
+        clearInterval(orderCountdown);
         list.replaceChildren();
         el(list, "small", e.message || "Couldn't load orders. Try refreshing.");
       }
