@@ -1,5 +1,5 @@
 // Only forward Twiggy traffic to this fixed origin. Never forward cookies.
-const origin = "https://twiggy-genie-ifrt.onrender.com";
+const origin = "https://twiggy-genie-production-f8fbcf60.up.railway.app";
 const unavailable = () => Response.json({detail:"The kitchen is waking up. Please try again shortly."},
   {status:503,headers:{"Retry-After":"5","Cache-Control":"no-store"}});
 
