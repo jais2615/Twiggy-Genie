@@ -672,6 +672,13 @@ def signal_order(owner):
         event.set()
 
 
+@app.get("/api/orders")
+async def order_history(request: Request):
+    with state(bearer(request)) as u:
+        orders = [current(u, key).model_dump() for key in reversed(list(u["orders"]))]
+        return {"orders": orders}
+
+
 @app.get("/api/events")
 async def events(request: Request):
     t = bearer(request)
