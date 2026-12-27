@@ -997,6 +997,50 @@ async def respond(t, x, call, notify, hint=None):
         and (not swap or d["name"] != target["name"])
     ]
     if not choices:
+        # Search the same safe/open/price-filtered catalogue without the dish
+        # keyword, then suggest options sharing meaningful words with the query.
+        alternatives = await call(
+            "search_restaurants",
+            query="",
+            cuisine=cuisine,
+            restaurant_id=rid
+            or (
+                items[0]["restaurant_id"] if items and (not swap or len(items) > 1) else ""
+            ),
+            veg=veg,
+            jain=jain,
+            exclude_allergens=avoid,
+            max_eta=eta,
+            max_price=limit // q,
+            min_spice=4
+            if "spicy" in x and "less spicy" not in x and "not spicy" not in x
+            else 1,
+            max_spice=target["spice_level"] - 1
+            if swap and "less spicy" in x
+            else 2
+            if "mild" in x or "not spicy" in x
+            else 5,
+        )
+        terms = set(query.split())
+        candidates = [
+            d
+            for r in alternatives["restaurants"]
+            for d in r["dishes"]
+            if terms.intersection(re.findall("[a-z]+", d["name"].lower()))
+        ]
+        suggestions = sorted(
+            candidates,
+            key=lambda d: (
+                len(terms.intersection(re.findall("[a-z]+", d["name"].lower()))),
+                d["rating"],
+                -d["eta"],
+                -d["price"],
+            ),
+            reverse=True,
+        )[:3]
+        if suggestions:
+            names = ", ".join(dict.fromkeys(d["name"] for d in suggestions))
+            return f"I couldn't find an exact match for {query} in {p['city']}. Here are close available options: {names}. Would you like one?"
         reason = f"in {p['city']} within your filters and budget"
         if limit < q * min(d["price"] for d in D.values()):
             reason = f"within your budget of ₹{limit} for {q} portions"
