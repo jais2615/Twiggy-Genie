@@ -184,6 +184,19 @@
     #who {
       margin-left: auto;
     }
+    .order-card {
+      border: 1px solid #e1e1d8;
+      border-radius: 16px;
+      padding: 13px;
+      margin: 12px 0;
+      background: #fffdf8;
+    }
+    .order-card p { margin: 7px 0; }
+    .order-status { color: #226143; font-weight: 700; font-size: 13px; }
+    .order-meta { color: #617063; font-size: 12px; }
+    .order-steps { display:flex; gap:4px; margin:10px 0; }
+    .order-steps span { height:5px; flex:1; border-radius:8px; background:#e4e6dc; }
+    .order-steps span.done { background:#397459; }
     @media (max-width: 760px) {
       main {
         display: block;
@@ -237,7 +250,7 @@
   </style>
   <header>
     <strong>twiggy<span style="color: #f47c37">✦</span></strong
-    ><small id="who"></small><button id="account">Profile</button>
+    ><small id="who"></small><button id="ordersToggle">My Orders</button><button id="account">Profile</button>
   </header>
   <main>
     <article>
@@ -327,6 +340,13 @@
       </div>
       <small id="address"></small>
       <p id="status"></p>
+      <section id="orderPanel" hidden style="border-top:1px solid #e1e1d8;margin-top:18px;padding-top:18px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <h2 style="margin:0">My Orders</h2>
+          <button id="ordersRefresh" type="button">Refresh</button>
+        </div>
+        <div id="ordersList" aria-live="polite"><small>Loading orders…</small></div>
+      </section>
       <div class="row">
         <button id="share">Invite friends</button
         ><button id="clear">Clear cart</button>
@@ -474,6 +494,47 @@
       }
       el(c, "b", "Total   ₹" + b.total + " · " + b.eta + " min");
     }
+    async function refreshOrders() {
+      const list = $("ordersList");
+      try {
+        const data = await json("orders");
+        list.replaceChildren();
+        if (!data.orders.length) {
+          el(list, "p", "No orders yet.");
+          el(list, "small", "Once you confirm an order, it will show up here.");
+          return;
+        }
+        for (const order of data.orders) {
+          const card = document.createElement("article");
+          card.className = "order-card";
+          el(card, "div", order.status.replaceAll("_", " "), "order-status");
+          const steps = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+          const stepIndex = steps.indexOf(order.status);
+          const track = el(card, "div", "", "order-steps");
+          for (let i = 0; i < steps.length; i++) {
+            const step = document.createElement("span");
+            if (order.status === "CANCELLED" ? i === 0 : i <= stepIndex) step.className = "done";
+            track.append(step);
+          }
+          const names = order.cart.items.map(item => `${item.quantity} × ${item.name}`).join(", ");
+          el(card, "p", names);
+          el(card, "p", `₹${order.cart.total} · ETA ${order.cart.eta} min`);
+          el(card, "div", `Order #${order.order_id.slice(0, 8)} · ${new Date(order.created * 1000).toLocaleString()}`, "order-meta");
+          if (order.status === "CANCELLED") el(card, "small", "This order was cancelled.");
+          list.append(card);
+        }
+      } catch (e) {
+        list.replaceChildren();
+        el(list, "small", e.message || "Couldn't load orders. Try refreshing.");
+      }
+    }
+    $("ordersToggle").onclick = async () => {
+      const panel = $("orderPanel");
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) await refreshOrders();
+    };
+    $("ordersRefresh").onclick = refreshOrders;
+
     async function* lines(r) {
       let buffer = "";
       for await (let chunk of r.body.pipeThrough(new TextDecoderStream())) {
@@ -755,6 +816,7 @@
               seen = o.order_id + o.status;
               $("status").textContent =
                 o.status.replaceAll("_", " ") + " · ₹" + o.cart.total;
+              if (!$("orderPanel").hidden) refreshOrders();
               line($("status").textContent);
             }
           }
